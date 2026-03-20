@@ -6,7 +6,7 @@ from tqdm.auto import tqdm
 from pinecone import Pinecone, ServerlessSpec
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_community.embeddings import HuggingFaceEmbeddings
 
 load_dotenv()
 
@@ -24,14 +24,14 @@ os.makedirs(UPLOAD_DIR,exist_ok=True)
 # initialize pinecone instance
 pc=Pinecone(api_key=PINECONE_API_KEY)
 spec=ServerlessSpec(cloud="aws",region=PINECONE_ENV)
-existing_indexes=[i["name"] for i in pc.list_indexes()] #here may be wrong
+existing_indexes=[i.name for i in pc.list_indexes()] #here may be wrong
 
 
 if PINECONE_INDEX_NAME not in existing_indexes:
     pc.create_index(
         name=PINECONE_INDEX_NAME,
-        dimension=1024,
-        metric="cosine",
+        dimension=384,
+        metric="dotproduct",
         spec=spec
     )
     while not pc.describe_index(PINECONE_INDEX_NAME).status["ready"]:
@@ -44,8 +44,10 @@ index=pc.Index(PINECONE_INDEX_NAME)
 
 def load_vectorstore(uploaded_files):
     
-    embed_model = GoogleGenerativeAIEmbeddings(model="models/embedding-001")
-    file_paths = []
+    embed_model = HuggingFaceEmbeddings(
+    model_name="all-MiniLM-L6-v2"
+    )
+    file_paths=[]
 
     for file in uploaded_files:
         save_path = Path(UPLOAD_DIR) / file.filename
